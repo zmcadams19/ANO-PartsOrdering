@@ -1,0 +1,16 @@
+// Cloudflare Workers config. Files in public/ are the app; /api/* goes to src/worker.js.
+{
+  "name": "ano-partsordering",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  // Hourly on Mondays (UTC). The Worker sends once, at or after 6 AM Central, and the later
+  // hours are retries if the email fails. Checking the local hour keeps it right across daylight saving.
+  "triggers": { "crons": ["0 11-21 * * MON"] },
+  "send_email": [{ "name": "EMAIL" }],
+  // The address the Monday email comes from. Its domain must be turned on for Email Sending in Cloudflare.
+  "vars": { "FROM_EMAIL": "" },
+  "observability": { "enabled": true }
+}
