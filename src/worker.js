@@ -184,6 +184,17 @@ export class Store extends DurableObject {
       this.sql.exec('DELETE FROM hits WHERE k = ?', 'pin:' + ip);
       return json({ token: await this.newSession() });
     }
+    // ---- Read-only key, for the scheduled Claude task that emails the list ----
+    if (path.startsWith('claude/') && M === 'GET') {
+      const k = req.headers.get('x-list-key') || '', saved = this.meta('list_key');
+      if (!saved || !k || await sha(k) !== saved) return fail(401, 'The list key is missing or not right.');
+      const r = this.all('SELECT * FROM reports ORDER BY id DESC LIMIT 1')[0];
+      const last = r ? this.all('SELECT * FROM lines WHERE report_id = ? ORDER BY id', r.id) : [];
+      if (path === 'claude/list') return json({ latest: r ? { date: r.date, order: orderList(last) } : null, current: { order: orderList(this.open()) } });
+      if (path === 'claude/current.xlsx') return this.file(this.open(), Date.now());
+      if (path === 'claude/latest.xlsx' && r) return this.file(last, r.at);
+      return fail(404, 'Not found');
+    }
     if (!await this.signedIn(req)) return fail(401, 'Enter the office PIN.');
 
     if (path === 'list' && M === 'GET') { const l = this.open(); return json({ order: orderList(l), lines: l }); }
@@ -223,6 +234,10 @@ export class Store extends DurableObject {
       if (!b.pin) return json({ ok: true });
       await this.setPin(b.pin); this.sql.exec('DELETE FROM sessions');
       return json({ ok: true, token: await this.newSession() });
+    }
+    if (path === 'list-key' && M === 'POST') {   // a new key replaces the old one; only its hash is kept
+      const key = token(); this.setMeta('list_key', await sha(key));
+      return json({ key });
     }
     if (path === 'test-email' && M === 'POST') {
       try { await this.send(this.open(), Date.now(), 'TEST: '); return json({ ok: true }); } catch (e) { return fail(502, String(e?.message || e).slice(0, 300)); }

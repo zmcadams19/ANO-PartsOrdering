@@ -21,6 +21,9 @@ what to order, with the quantities added up.
    a preview before replacing the list. Parts not in the file are hidden. Until then the crew sees the draft list in `src/parts.js`.
 5. On each iPad: open the link in Safari, Share → Add to Home Screen, then open it once with signal.
 
+Claude list key: Settings > Make a new key. A scheduled Claude task sends it as the `x-list-key` header to read `/api/claude/list`
+(the last Monday list and the current one), `/api/claude/latest.xlsx` and `/api/claude/current.xlsx`. It can't change anything.
+
 Forgot the PIN? Add a secret named `RESET_PIN` (4 to 10 digits) to the Worker, sign in with it, set a new PIN in Settings, then delete the secret.
 
 ## Work on it

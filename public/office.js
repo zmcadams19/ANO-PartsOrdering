@@ -40,7 +40,7 @@ const views = {
   },
   async settings() {
     const s = await call('settings');
-    return `<h2>Settings</h2>${s.emailReady ? '' : '<p class="note">Email sending is not set up yet. Until it is, download the Excel file from Past lists on Monday.</p>'}<form class="card" id="f" data-go="settings"><label>Send the Monday Excel file to (separate with commas)<input name="emails" required value="${esc(s.emails.join(', '))}"></label><label>New office PIN, 4 to 10 digits (leave blank to keep it)<input name="pin" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn">Save</button></form><div class="acts"><button class="btn ghost" data-test>Send a test email</button><button class="lnk" data-out>Lock this page</button></div>`;
+    return `<h2>Settings</h2>${s.emailReady ? '' : '<p class="note">Email sending is not set up yet. Until it is, download the Excel file from Past lists on Monday.</p>'}<form class="card" id="f" data-go="settings"><label>Send the Monday Excel file to (separate with commas)<input name="emails" required value="${esc(s.emails.join(', '))}"></label><label>New office PIN, 4 to 10 digits (leave blank to keep it)<input name="pin" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn">Save</button></form><div class="acts"><button class="btn ghost" data-test>Send a test email</button><button class="lnk" data-out>Lock this page</button></div><h2>Claude list key</h2><p class="muted">Lets a scheduled Claude task read the order list. It can't change anything or open this page. Making a new key turns off the old one.</p><div id="key"></div><div class="acts"><button class="btn ghost" data-key>Make a new key</button></div>`;
   },
 };
 function partList() {
@@ -97,6 +97,11 @@ document.addEventListener('click', async e => {
     else if (d.rm) { if (confirm('Remove this line from the list?')) { await call('lines/' + d.rm, null, 'DELETE'); await show(); } }
     else if (d.mail) { b.disabled = true; say('Sending…'); try { await call(`reports/${d.mail}/email`, {}); say('Email sent.'); } finally { await show(); } }
     else if ('test' in d) { say('Sending…'); await call('test-email', {}); say('Test email sent. Check your inbox.'); }
+    else if ('key' in d) {
+      if (!confirm('Make a new key? Any old key stops working.')) return;
+      const r = await call('list-key', {});
+      $('key').innerHTML = `<label>Copy this now. It is shown only once.<input id="kv" readonly value="${esc(r.key)}"></label>`; $('kv').select();
+    }
     else if ('out' in d) { localStorage.removeItem('office'); say(''); door(); }
   } catch (x) { say(x.message, true); }
 });
