@@ -9,7 +9,7 @@ const DAY = 86400_000, SESSION = 90 * DAY, MAX_BODY = 200_000, MAX_IMPORT = 5_00
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 const fail = (status, error) => json({ error }, status);
 const text = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
-const validPin = p => typeof p === 'string' && /^\d{6,10}$/.test(p);
+const validPin = p => typeof p === 'string' && /^\d{4,10}$/.test(p);
 const validEmail = e => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(e);
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const token = () => (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, '');
@@ -168,7 +168,7 @@ export class Store extends DurableObject {
     // ---- Office ----
     if (path === 'office' && M === 'GET') return json({ setup: !this.meta('pin'), signedIn: await this.signedIn(req) });
     if (path === 'setup' && M === 'POST') {
-      if (!validPin(b.pin)) return fail(400, 'Use a PIN of 6 to 10 digits.');
+      if (!validPin(b.pin)) return fail(400, 'Use a PIN of 4 to 10 digits.');
       if (!validEmail(text(b.email, 200))) return fail(400, 'Enter a valid email address.');
       return this.ctx.blockConcurrencyWhile(async () => {
         if (this.meta('pin')) return fail(409, 'The office PIN is already set.');
@@ -177,7 +177,7 @@ export class Store extends DurableObject {
       });
     }
     if (path === 'signin' && M === 'POST') {
-      if (this.over('pin:' + ip, 10, 900_000) || this.over('pin:all', 100, 3600_000)) return fail(429, 'Too many tries. Wait a while and try again.');
+      if (this.over('pin:' + ip, 10, 900_000) || this.over('pin:all', 30, 3600_000)) return fail(429, 'Too many tries. Wait a while and try again.');
       const p = JSON.parse(this.meta('pin') || 'null'), pin = String(b.pin || '');
       const backup = validPin(this.env.RESET_PIN) && pin === this.env.RESET_PIN;   // recovery, see README
       if (!backup && (!p || await sha(p.salt + pin) !== p.hash)) return fail(401, 'That PIN is not right.');
@@ -218,7 +218,7 @@ export class Store extends DurableObject {
     if (path === 'settings' && M === 'POST') {
       const list = Array.isArray(b.emails) ? b.emails.map(e => text(e, 200)).filter(Boolean) : [];
       if (!list.length || list.length > 10 || !list.every(validEmail)) return fail(400, 'Enter 1 to 10 valid email addresses.');
-      if (b.pin && !validPin(b.pin)) return fail(400, 'Use a PIN of 6 to 10 digits.');
+      if (b.pin && !validPin(b.pin)) return fail(400, 'Use a PIN of 4 to 10 digits.');
       this.setMeta('emails', JSON.stringify(list));
       if (!b.pin) return json({ ok: true });
       await this.setPin(b.pin); this.sql.exec('DELETE FROM sessions');

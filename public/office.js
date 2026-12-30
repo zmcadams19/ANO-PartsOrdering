@@ -20,7 +20,7 @@ async function download(path) {
 }
 function door() {
   $('tabs').hidden = true;
-  $('app').innerHTML = setup ? `<form class="card" id="f" data-go="setup"><h2 style="margin:0">Set up the office page</h2><label>Send the Monday Excel file to<input name="email" type="email" required autocomplete="email"></label><label>Pick an office PIN (6 to 10 digits)<input name="pin" type="password" inputmode="numeric" required autocomplete="new-password"></label><button class="btn">Finish setup</button></form>`
+  $('app').innerHTML = setup ? `<form class="card" id="f" data-go="setup"><h2 style="margin:0">Set up the office page</h2><label>Send the Monday Excel file to<input name="email" type="email" required autocomplete="email"></label><label>Pick an office PIN (4 to 10 digits)<input name="pin" type="password" inputmode="numeric" required autocomplete="new-password"></label><button class="btn">Finish setup</button></form>`
     : `<form class="card" id="f" data-go="signin"><label>Office PIN<input name="pin" type="password" inputmode="numeric" required autocomplete="current-password"></label><button class="btn">Open</button></form>`;
 }
 const views = {
@@ -40,7 +40,7 @@ const views = {
   },
   async settings() {
     const s = await call('settings');
-    return `<h2>Settings</h2>${s.emailReady ? '' : '<p class="note">Email sending is not set up yet. Until it is, download the Excel file from Past lists on Monday.</p>'}<form class="card" id="f" data-go="settings"><label>Send the Monday Excel file to (separate with commas)<input name="emails" required value="${esc(s.emails.join(', '))}"></label><label>New office PIN (leave blank to keep it)<input name="pin" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn">Save</button></form><div class="acts"><button class="btn ghost" data-test>Send a test email</button><button class="lnk" data-out>Lock this page</button></div>`;
+    return `<h2>Settings</h2>${s.emailReady ? '' : '<p class="note">Email sending is not set up yet. Until it is, download the Excel file from Past lists on Monday.</p>'}<form class="card" id="f" data-go="settings"><label>Send the Monday Excel file to (separate with commas)<input name="emails" required value="${esc(s.emails.join(', '))}"></label><label>New office PIN, 4 to 10 digits (leave blank to keep it)<input name="pin" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn">Save</button></form><div class="acts"><button class="btn ghost" data-test>Send a test email</button><button class="lnk" data-out>Lock this page</button></div>`;
   },
 };
 function partList() {
