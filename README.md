@@ -11,9 +11,14 @@ what to order, with the quantities added up.
 
 1. Cloudflare: create a Worker from this repository. Build command `npm ci`, deploy command `npx wrangler deploy`. The Worker name must stay `ano-partsordering`.
 2. **Right away**, open `/office` and set the email address and PIN. Whoever opens it first sets the PIN.
-3. Email: in Cloudflare, turn on Email Sending for a domain the company owns, then set `FROM_EMAIL` in `wrangler.jsonc`
-   to an address on that domain and push. Check it with Settings → Send a test email. Until then, download the file from Past lists.
-4. Correct the parts list on the office page. The starter list in `src/parts.js` is a draft.
+3. Email, in Cloudflare under Compute > Email Service:
+   - Email Sending > Onboard Domain: enter the **subdomain** `parts.allnoneoutdoor.com`, not the main domain. For a main domain
+     with no DMARC record Cloudflare adds a strict one (`p=reject`), which can get the company's other email rejected.
+   - Email Routing > Destination Addresses: add each address that gets the Monday file and click the link in the email
+     Cloudflare sends. The free plan only sends to verified addresses. Don't turn on Email Routing for the main domain; it changes where the company's email is delivered.
+   - Office page > Settings > Send a test email. If an email fails, download the file from Past lists.
+4. Parts: office page > Parts list > **Upload Excel file** (.xlsx, .xls or .csv; code in `public/import.js`). It guesses the columns and shows
+   a preview before replacing the list. Parts not in the file are hidden. Until then the crew sees the draft list in `src/parts.js`.
 5. On each iPad: open the link in Safari, Share → Add to Home Screen, then open it once with signal.
 
 Forgot the PIN? Add a secret named `RESET_PIN` (6 to 10 digits) to the Worker, sign in with it, set a new PIN in Settings, then delete the secret.

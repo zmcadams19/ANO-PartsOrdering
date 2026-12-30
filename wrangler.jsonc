@@ -10,7 +10,8 @@
   // hours are retries if the email fails. Checking the local hour keeps it right across daylight saving.
   "triggers": { "crons": ["0 11-21 * * MON"] },
   "send_email": [{ "name": "EMAIL" }],
-  // The address the Monday email comes from. Its domain must be turned on for Email Sending in Cloudflare.
-  "vars": { "FROM_EMAIL": "" },
+  // The address the Monday email comes from. It uses its own subdomain, turned on for Email Sending in Cloudflare,
+  // so nothing changes for the company's normal email (see README).
+  "vars": { "FROM_EMAIL": "inventory@parts.allnoneoutdoor.com" },
   "observability": { "enabled": true }
 }

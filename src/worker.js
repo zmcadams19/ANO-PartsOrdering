@@ -5,7 +5,7 @@ import { STARTER } from './parts.js';
 import { orderList, excel, email, reportDue, localParts } from './report.js';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const DAY = 86400_000, SESSION = 90 * DAY, MAX_BODY = 200_000;
+const DAY = 86400_000, SESSION = 90 * DAY, MAX_BODY = 200_000, MAX_IMPORT = 5_000_000, MAX_PARTS = 10_000;
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 const fail = (status, error) => json({ error }, status);
 const text = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
@@ -96,14 +96,36 @@ export class Store extends DurableObject {
     await this.emailReport(r);
   }
 
+  // Replaces the parts list. A part already on it (same part number, or same name) keeps its id, so requests waiting
+  // on an iPad still match. Parts not in the new file are hidden, not deleted.
+  importParts(list) {
+    if (!Array.isArray(list) || !list.length || list.length > MAX_PARTS) return fail(400, `The file needs 1 to ${MAX_PARTS} parts.`);
+    const fresh = list.map(p => ({ category: text(p?.category, 60) || 'Other', name: text(p?.name, 120), unit: text(p?.unit, 20) || 'each', vendor: text(p?.vendor, 80), number: text(p?.number, 60) }));
+    if (fresh.some(p => !p.name)) return fail(400, 'Every part needs a name.');
+    const low = s => s.toLowerCase(), byNum = new Map(), byName = new Map(), used = new Set(), old = this.all('SELECT * FROM parts ORDER BY active, rowid');
+    for (const o of old) { if (o.number) byNum.set(low(o.number + '|' + o.name), o); byName.set(low(o.name), o); }
+    const numOnly = new Map(old.filter(o => o.number).map(o => [low(o.number), o]));
+    const find = p => [p.number && byNum.get(low(p.number + '|' + p.name)), p.number && numOnly.get(low(p.number)), byName.get(low(p.name))]
+      .find((o, i) => o && !used.has(o.id) && (i < 2 || !o.number || !p.number));
+    let kept = 0;
+    this.ctx.storage.transactionSync(() => {
+      const rows = fresh.map(p => { const o = find(p); if (o) { used.add(o.id); kept++; } return [o?.id || crypto.randomUUID(), p]; });
+      this.sql.exec('DELETE FROM parts');
+      for (const [id, p] of rows) this.savePart(id, p, 1);
+      for (const o of old) if (!used.has(o.id)) this.savePart(o.id, o, 0);
+    });
+    return json({ ok: true, added: fresh.length - kept, updated: kept, hidden: old.filter(o => o.active && !used.has(o.id)).length });
+  }
+
   async fetch(req) {
     const url = new URL(req.url), path = url.pathname.replace('/api/', ''), M = req.method, ip = req.headers.get('cf-connecting-ip') || 'local';
     let b = {};
     if (M === 'POST') {
       // JSON only: a plain web form on another site can't send this type.
       if (!(req.headers.get('content-type') || '').startsWith('application/json')) return fail(415, 'JSON only');
+      const big = path === 'parts/import' && await this.signedIn(req);
       const raw = await req.text();
-      if (raw.length > MAX_BODY) return fail(413, 'That is too big to send.');
+      if (raw.length > (big ? MAX_IMPORT : MAX_BODY)) return fail(413, 'That is too big to send.');
       try { b = JSON.parse(raw); } catch { return fail(400, 'Bad request'); }
       if (!b || typeof b !== 'object') return fail(400, 'Bad request');
     }
@@ -182,6 +204,7 @@ export class Store extends DurableObject {
     m = path.match(/^lines\/(\d+)$/);
     if (m && M === 'DELETE') { this.sql.exec('DELETE FROM lines WHERE id = ? AND report_id IS NULL', +m[1]); return json({ ok: true }); }
     if (path === 'parts' && M === 'GET') return json(this.all('SELECT * FROM parts ORDER BY rowid'));
+    if (path === 'parts/import' && M === 'POST') return this.importParts(b.parts);
     if (path === 'parts' && M === 'POST') {
       const p = { category: text(b.category, 60), name: text(b.name, 120), unit: text(b.unit, 20) || 'each', vendor: text(b.vendor, 80), number: text(b.number, 60) };
       if (!p.name || !p.category) return fail(400, 'A part needs a name and a category.');

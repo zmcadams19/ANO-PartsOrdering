@@ -28,12 +28,13 @@ function waiting() {
 function partRows() {
   const list = data.parts.filter(p => cat === MINE ? draft.qty[p.id] > 0 : p.category === cat);
   let last = '';
-  $('parts').innerHTML = list.map(p => {
+  const shown = list.slice(0, 200), more = list.length - shown.length;   // a huge category would be slow to draw
+  $('parts').innerHTML = shown.map(p => {
     const q = draft.qty[p.id] || '', on = data.onList[p.id];
     const head = p.category !== last ? `${last ? '</div>' : ''}<h2>${esc(last = p.category)}</h2><div class="rows">` : '';
     return `${head}<div class="row${q ? ' on' : ''}" data-id="${esc(p.id)}"><div class="g">${esc(p.name)}<small>${esc(p.unit)}${on ? ` · ${on} already on this week's list` : ''}</small></div>
       <div class="qty"><button type="button" data-d="-1" aria-label="One less ${esc(p.name)}">−</button><input inputmode="numeric" maxlength="4" value="${q}" placeholder="0" aria-label="Quantity of ${esc(p.name)}"><button type="button" data-d="1" aria-label="One more ${esc(p.name)}">+</button></div></div>`;
-  }).join('') + (list.length ? '</div>' : '<p class="empty">Nothing picked yet. Type a part above, or tap a category to browse.</p>');
+  }).join('') + (list.length ? `</div>${more ? `<p class="muted">${more} more in this category. Type above to find them.</p>` : ''}` : '<p class="empty">Nothing picked yet. Type a part above, or tap a category to browse.</p>');
 }
 function chips() {
   $('chips').innerHTML = [MINE, ...new Set(data.parts.map(p => p.category))].map(c => `<button type="button" class="chip" aria-pressed="${c === cat}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
