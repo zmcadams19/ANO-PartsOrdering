@@ -186,8 +186,10 @@ export class Store extends DurableObject {
     }
     // ---- Read-only key, for the scheduled Claude task that emails the list ----
     if (path.startsWith('claude/') && M === 'GET') {
-      const k = req.headers.get('x-list-key') || '', saved = this.meta('list_key');
-      if (!saved || !k || await sha(k) !== saved) return fail(401, 'The list key is missing or not right.');
+      const saved = this.meta('list_key'), k = (req.headers.get('x-list-key') || req.headers.get('authorization') || '').replace(/^bearer\s+/i, '').trim();
+      if (!saved) return fail(401, 'No list key has been made yet (office page, Settings).');
+      if (!k) return fail(401, 'No list key was sent.');
+      if (await sha(k) !== saved) return fail(401, 'That list key is not the current one. Making a new key turns off the old one.');
       const r = this.all('SELECT * FROM reports ORDER BY id DESC LIMIT 1')[0];
       const last = r ? this.all('SELECT * FROM lines WHERE report_id = ? ORDER BY id', r.id) : [];
       if (path === 'claude/list') return json({ latest: r ? { date: r.date, order: orderList(last) } : null, current: { order: orderList(this.open()) } });
